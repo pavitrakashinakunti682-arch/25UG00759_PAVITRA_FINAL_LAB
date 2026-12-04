@@ -1,0 +1,1618 @@
+python link_prediction.py
+
+Question 1 (Implementation):
+
+Modify your existing link_prediction.py program to allow the user to enter the value of K at runtime and display
+  the Top-K Jaccard and Katz predictions in the terminal instead of only saving them to files.
+
+
+  
+# Link Prediction using Jaccard and Katz scores
+# DSA: Graphs, adjacency lists, sets, dictionaries
+
+def read_graph(filename):
+    graph = {}
+
+    with open(filename, "r") as file:
+        for line in file:
+            data = line.split()
+
+            if len(data) < 2:
+                continue
+
+            u = int(data[0])
+            v = int(data[1])
+
+            if u not in graph:
+                graph[u] = set()
+            if v not in graph:
+                graph[v] = set()
+
+            graph[u].add(v)
+            graph[v].add(u)
+
+    return graph
+
+
+def jaccard_score(graph, u, v):
+    neighbors_u = graph[u]
+    neighbors_v = graph[v]
+
+    common = len(neighbors_u & neighbors_v)
+    total = len(neighbors_u | neighbors_v)
+
+    if total == 0:
+        return 0
+
+    return common / total
+
+
+def katz_scores(graph, beta=0.1, max_length=6):
+    nodes = list(graph.keys())
+    scores = {}
+
+    for source in nodes:
+        paths = {node: 0 for node in nodes}
+        paths[source] = 1
+
+        for length in range(1, max_length + 1):
+            next_paths = {node: 0 for node in nodes}
+
+            for current in nodes:
+                count = paths[current]
+
+                if count == 0:
+                    continue
+
+                for neighbor in graph[current]:
+                    next_paths[neighbor] += count
+
+            paths = next_paths
+
+            if length >= 2:
+                for target in nodes:
+                    if target == source:
+                        continue
+
+                    if target not in graph[source]:
+                        pair = (min(source, target), max(source, target))
+                        scores[pair] = scores.get(pair, 0) + (
+                            beta ** length
+                        ) * paths[target]
+
+    return scores
+
+
+def main():
+    filename = "contact-high-school-proj-graph.txt"
+
+    K = int(input("Enter K value: "))
+
+    graph = read_graph(filename)
+    nodes = sorted(graph.keys())
+
+    # Calculate Jaccard scores
+    jaccard = []
+
+    for i in range(len(nodes)):
+        for j in range(i + 1, len(nodes)):
+            u = nodes[i]
+            v = nodes[j]
+
+            if v not in graph[u]:
+                score = jaccard_score(graph, u, v)
+                jaccard.append((score, u, v))
+
+    jaccard.sort(reverse=True)
+
+    print("\nTop", K, "Jaccard Predictions:")
+
+    for score, u, v in jaccard[:K]:
+        print(u, v, f"{score:.6f}")
+
+    with open("Jaccard.txt", "w") as file:
+        for score, u, v in jaccard[:K]:
+            file.write(f"{u} {v} {score:.6f}\n")
+
+    # Calculate Katz scores
+    katz = katz_scores(graph)
+
+    top_katz = sorted(
+        [(score, u, v) for (u, v), score in katz.items()],
+        reverse=True
+    )
+
+    print("\nTop", K, "Katz Predictions:")
+
+    for score, u, v in top_katz[:K]:
+        print(u, v, f"{score:.6f}")
+
+    with open("Katz.txt", "w") as file:
+        for score, u, v in top_katz[:K]:
+            file.write(f"{u} {v} {score:.6f}\n")
+
+    print("\nPredictions saved successfully!")
+
+
+if __name__ == "__main__":
+    main()
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+Question 2 – Exclude already connected nodes
+Task: Modify your original link_prediction.py code to ensure that already connected node pairs are never included in Jaccard or
+              Katz predictions.
+
+Also display only the Top-K missing links in the terminal.
+
+
+# Link Prediction using Jaccard and Katz scores
+# DSA: Graphs, adjacency lists, sets, dictionaries
+
+def read_graph(filename):
+    graph = {}
+
+    with open(filename, "r") as file:
+        for line in file:
+            data = line.split()
+
+            if len(data) < 2:
+                continue
+
+            u = int(data[0])
+            v = int(data[1])
+
+            if u not in graph:
+                graph[u] = set()
+            if v not in graph:
+                graph[v] = set()
+
+            graph[u].add(v)
+            graph[v].add(u)
+
+    return graph
+
+
+def jaccard_score(graph, u, v):
+    neighbors_u = graph[u]
+    neighbors_v = graph[v]
+
+    common = len(neighbors_u & neighbors_v)
+    total = len(neighbors_u | neighbors_v)
+
+    if total == 0:
+        return 0
+
+    return common / total
+
+
+def katz_scores(graph, beta=0.1, max_length=6):
+    nodes = list(graph.keys())
+    scores = {}
+
+    for source in nodes:
+        paths = {node: 0 for node in nodes}
+        paths[source] = 1
+
+        for length in range(1, max_length + 1):
+            next_paths = {node: 0 for node in nodes}
+
+            for current in nodes:
+                count = paths[current]
+
+                if count == 0:
+                    continue
+
+                for neighbor in graph[current]:
+                    next_paths[neighbor] += count
+
+            paths = next_paths
+
+            if length >= 2:
+                for target in nodes:
+                    if target == source:
+                        continue
+
+                    # Exclude existing connections
+                    if target not in graph[source]:
+                        pair = (min(source, target), max(source, target))
+                        scores[pair] = scores.get(pair, 0) + (
+                            beta ** length
+                        ) * paths[target]
+
+    return scores
+
+
+def main():
+    filename = "contact-high-school-proj-graph.txt"
+
+    K = int(input("Enter K value: "))
+
+    graph = read_graph(filename)
+    nodes = sorted(graph.keys())
+
+    # Calculate Jaccard scores for missing links only
+    jaccard = []
+
+    for i in range(len(nodes)):
+        for j in range(i + 1, len(nodes)):
+            u = nodes[i]
+            v = nodes[j]
+
+            # Skip already connected nodes
+            if v in graph[u]:
+                continue
+
+            score = jaccard_score(graph, u, v)
+            jaccard.append((score, u, v))
+
+    jaccard.sort(reverse=True)
+
+    print("\nTop", K, "Jaccard Missing Links:")
+
+    for score, u, v in jaccard[:K]:
+        print(u, v, f"{score:.6f}")
+
+    # Calculate Katz scores
+    katz = katz_scores(graph)
+
+    top_katz = sorted(
+        [(score, u, v) for (u, v), score in katz.items()],
+        reverse=True
+    )
+
+    print("\nTop", K, "Katz Missing Links:")
+
+    for score, u, v in top_katz[:K]:
+        print(u, v, f"{score:.6f}")
+
+    # Save Jaccard results
+    with open("Jaccard.txt", "w") as file:
+        for score, u, v in jaccard[:K]:
+            file.write(f"{u} {v} {score:.6f}\n")
+
+    # Save Katz results
+    with open("Katz.txt", "w") as file:
+        for score, u, v in top_katz[:K]:
+            file.write(f"{u} {v} {score:.6f}\n")
+
+    print("\nPredictions saved successfully!")
+
+
+if __name__ == "__main__":
+    main()
+
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+Question 3 – Implement Common Neighbors (CN) Score
+Task: Modify your original link_prediction.py code to implement the Common Neighbors formula.
+
+Formula:
+\[
+CN(u,v)=|\Gamma(u)\cap\Gamma(v)|
+\]
+
+Your implementation requirements:
+1. Create a common_neighbors_score() function.
+2. Calculate scores for missing links only.
+3. Sort scores in descending order.
+4. Display Top-K results in the terminal.
+
+
+
+# Link Prediction using Jaccard, Katz and Common Neighbors
+# DSA: Graphs, adjacency lists, sets, dictionaries
+
+def read_graph(filename):
+    graph = {}
+
+    with open(filename, "r") as file:
+        for line in file:
+            data = line.split()
+
+            if len(data) < 2:
+                continue
+
+            u = int(data[0])
+            v = int(data[1])
+
+            if u not in graph:
+                graph[u] = set()
+            if v not in graph:
+                graph[v] = set()
+
+            graph[u].add(v)
+            graph[v].add(u)
+
+    return graph
+
+
+def jaccard_score(graph, u, v):
+    neighbors_u = graph[u]
+    neighbors_v = graph[v]
+
+    common = len(neighbors_u & neighbors_v)
+    total = len(neighbors_u | neighbors_v)
+
+    if total == 0:
+        return 0
+
+    return common / total
+
+
+# Common Neighbors formula
+def common_neighbors_score(graph, u, v):
+    common = graph[u] & graph[v]
+    return len(common)
+
+
+def katz_scores(graph, beta=0.1, max_length=6):
+    nodes = list(graph.keys())
+    scores = {}
+
+    for source in nodes:
+        paths = {node: 0 for node in nodes}
+        paths[source] = 1
+
+        for length in range(1, max_length + 1):
+            next_paths = {node: 0 for node in nodes}
+
+            for current in nodes:
+                count = paths[current]
+
+                if count == 0:
+                    continue
+
+                for neighbor in graph[current]:
+                    next_paths[neighbor] += count
+
+            paths = next_paths
+
+            if length >= 2:
+                for target in nodes:
+                    if target == source:
+                        continue
+
+                    if target not in graph[source]:
+                        pair = (min(source, target), max(source, target))
+                        scores[pair] = scores.get(pair, 0) + (
+                            beta ** length
+                        ) * paths[target]
+
+    return scores
+
+
+def main():
+    filename = "contact-high-school-proj-graph.txt"
+
+    K = int(input("Enter K value: "))
+
+    graph = read_graph(filename)
+    nodes = sorted(graph.keys())
+
+    # Calculate Jaccard and Common Neighbors
+    jaccard = []
+    cn_scores = []
+
+    for i in range(len(nodes)):
+        for j in range(i + 1, len(nodes)):
+            u = nodes[i]
+            v = nodes[j]
+
+            if v not in graph[u]:
+
+                # Jaccard score
+                score = jaccard_score(graph, u, v)
+                jaccard.append((score, u, v))
+
+                # Common Neighbors score
+                cn = common_neighbors_score(graph, u, v)
+                cn_scores.append((cn, u, v))
+
+    jaccard.sort(reverse=True)
+    cn_scores.sort(reverse=True)
+
+    # Display Jaccard results
+    print("\nTop", K, "Jaccard Predictions:")
+
+    for score, u, v in jaccard[:K]:
+        print(u, v, f"{score:.6f}")
+
+    # Display Common Neighbors results
+    print("\nTop", K, "Common Neighbors Predictions:")
+
+    for score, u, v in cn_scores[:K]:
+        print(u, v, score)
+
+    # Save Jaccard results
+    with open("Jaccard.txt", "w") as file:
+        for score, u, v in jaccard[:K]:
+            file.write(f"{u} {v} {score:.6f}\n")
+
+    # Save Common Neighbors results
+    with open("CommonNeighbors.txt", "w") as file:
+        for score, u, v in cn_scores[:K]:
+            file.write(f"{u} {v} {score}\n")
+
+    # Calculate Katz scores
+    katz = katz_scores(graph)
+
+    top_katz = sorted(
+        [(score, u, v) for (u, v), score in katz.items()],
+        reverse=True
+    )
+
+    print("\nTop", K, "Katz Predictions:")
+
+    for score, u, v in top_katz[:K]:
+        print(u, v, f"{score:.6f}")
+
+    # Save Katz results
+    with open("Katz.txt", "w") as file:
+        for score, u, v in top_katz[:K]:
+            file.write(f"{u} {v} {score:.6f}\n")
+
+    print("\nAll predictions saved successfully!")
+
+
+if __name__ == "__main__":
+    main()
+
+  /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+    Question 4 – Implement Adamic-Adar Index
+Question: Modify your original link_prediction.py code to calculate the Adamic-Adar score for missing links.
+
+Formula:
+\[
+AA(u,v)=\sum_{z\in\Gamma(u)\cap\Gamma(v)}
+\frac{1}{\log(|\Gamma(z)|)}
+\]
+
+
+
+
+# Link Prediction using Jaccard, Katz, CN and Adamic-Adar
+# DSA: Graphs, adjacency lists, sets, dictionaries
+
+import math
+
+
+def read_graph(filename):
+    graph = {}
+
+    with open(filename, "r") as file:
+        for line in file:
+            data = line.split()
+
+            if len(data) < 2:
+                continue
+
+            u = int(data[0])
+            v = int(data[1])
+
+            if u not in graph:
+                graph[u] = set()
+            if v not in graph:
+                graph[v] = set()
+
+            graph[u].add(v)
+            graph[v].add(u)
+
+    return graph
+
+
+def jaccard_score(graph, u, v):
+    neighbors_u = graph[u]
+    neighbors_v = graph[v]
+
+    common = len(neighbors_u & neighbors_v)
+    total = len(neighbors_u | neighbors_v)
+
+    if total == 0:
+        return 0
+
+    return common / total
+
+
+def common_neighbors_score(graph, u, v):
+    common = graph[u] & graph[v]
+    return len(common)
+
+
+# Adamic-Adar formula
+def adamic_adar_score(graph, u, v):
+    common = graph[u] & graph[v]
+    score = 0
+
+    for z in common:
+        degree = len(graph[z])
+
+        if degree > 1:
+            score += 1 / math.log(degree)
+
+    return score
+
+
+def katz_scores(graph, beta=0.1, max_length=6):
+    nodes = list(graph.keys())
+    scores = {}
+
+    for source in nodes:
+        paths = {node: 0 for node in nodes}
+        paths[source] = 1
+
+        for length in range(1, max_length + 1):
+            next_paths = {node: 0 for node in nodes}
+
+            for current in nodes:
+                count = paths[current]
+
+                if count == 0:
+                    continue
+
+                for neighbor in graph[current]:
+                    next_paths[neighbor] += count
+
+            paths = next_paths
+
+            if length >= 2:
+                for target in nodes:
+                    if target == source:
+                        continue
+
+                    if target not in graph[source]:
+                        pair = (min(source, target), max(source, target))
+                        scores[pair] = scores.get(pair, 0) + (
+                            beta ** length
+                        ) * paths[target]
+
+    return scores
+
+
+def main():
+    filename = "contact-high-school-proj-graph.txt"
+
+    K = int(input("Enter K value: "))
+
+    graph = read_graph(filename)
+    nodes = sorted(graph.keys())
+
+    jaccard = []
+    cn_scores = []
+    aa_scores = []
+
+    for i in range(len(nodes)):
+        for j in range(i + 1, len(nodes)):
+            u = nodes[i]
+            v = nodes[j]
+
+            if v not in graph[u]:
+
+                # Jaccard
+                score = jaccard_score(graph, u, v)
+                jaccard.append((score, u, v))
+
+                # Common Neighbors
+                cn = common_neighbors_score(graph, u, v)
+                cn_scores.append((cn, u, v))
+
+                # Adamic-Adar
+                aa = adamic_adar_score(graph, u, v)
+                aa_scores.append((aa, u, v))
+
+    jaccard.sort(reverse=True)
+    cn_scores.sort(reverse=True)
+    aa_scores.sort(reverse=True)
+
+    # Display Jaccard
+    print("\nTop", K, "Jaccard Predictions:")
+    for score, u, v in jaccard[:K]:
+        print(u, v, f"{score:.6f}")
+
+    # Display Common Neighbors
+    print("\nTop", K, "Common Neighbors Predictions:")
+    for score, u, v in cn_scores[:K]:
+        print(u, v, score)
+
+    # Display Adamic-Adar
+    print("\nTop", K, "Adamic-Adar Predictions:")
+    for score, u, v in aa_scores[:K]:
+        print(u, v, f"{score:.6f}")
+
+    # Save Jaccard
+    with open("Jaccard.txt", "w") as file:
+        for score, u, v in jaccard[:K]:
+            file.write(f"{u} {v} {score:.6f}\n")
+
+    # Save Common Neighbors
+    with open("CommonNeighbors.txt", "w") as file:
+        for score, u, v in cn_scores[:K]:
+            file.write(f"{u} {v} {score}\n")
+
+    # Save Adamic-Adar
+    with open("AdamicAdar.txt", "w") as file:
+        for score, u, v in aa_scores[:K]:
+            file.write(f"{u} {v} {score:.6f}\n")
+
+    # Calculate Katz
+    katz = katz_scores(graph)
+
+    top_katz = sorted(
+        [(score, u, v) for (u, v), score in katz.items()],
+        reverse=True
+    )
+
+    print("\nTop", K, "Katz Predictions:")
+    for score, u, v in top_katz[:K]:
+        print(u, v, f"{score:.6f}")
+
+    # Save Katz
+    with open("Katz.txt", "w") as file:
+        for score, u, v in top_katz[:K]:
+            file.write(f"{u} {v} {score:.6f}\n")
+
+    print("\nAll predictions saved successfully!")
+
+
+if __name__ == "__main__":
+    main()
+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+Question 5 – Implement Preferential Attachment
+Task: Modify your original link_prediction.py code to calculate the Preferential Attachment score for missing links.
+
+Formula:
+\[
+PA(u,v)=|\Gamma(u)|\times|\Gamma(v)|
+\]
+
+
+
+# Link Prediction using Jaccard, Katz, CN, AA and PA
+# DSA: Graphs, adjacency lists, sets, dictionaries
+
+import math
+
+
+def read_graph(filename):
+    graph = {}
+
+    with open(filename, "r") as file:
+        for line in file:
+            data = line.split()
+
+            if len(data) < 2:
+                continue
+
+            u = int(data[0])
+            v = int(data[1])
+
+            if u not in graph:
+                graph[u] = set()
+            if v not in graph:
+                graph[v] = set()
+
+            graph[u].add(v)
+            graph[v].add(u)
+
+    return graph
+
+
+def jaccard_score(graph, u, v):
+    neighbors_u = graph[u]
+    neighbors_v = graph[v]
+
+    common = len(neighbors_u & neighbors_v)
+    total = len(neighbors_u | neighbors_v)
+
+    if total == 0:
+        return 0
+
+    return common / total
+
+
+def common_neighbors_score(graph, u, v):
+    return len(graph[u] & graph[v])
+
+
+def adamic_adar_score(graph, u, v):
+    common = graph[u] & graph[v]
+    score = 0
+
+    for z in common:
+        degree = len(graph[z])
+
+        if degree > 1:
+            score += 1 / math.log(degree)
+
+    return score
+
+
+# Preferential Attachment formula
+def preferential_attachment_score(graph, u, v):
+    degree_u = len(graph[u])
+    degree_v = len(graph[v])
+
+    return degree_u * degree_v
+
+
+def katz_scores(graph, beta=0.1, max_length=6):
+    nodes = list(graph.keys())
+    scores = {}
+
+    for source in nodes:
+        paths = {node: 0 for node in nodes}
+        paths[source] = 1
+
+        for length in range(1, max_length + 1):
+            next_paths = {node: 0 for node in nodes}
+
+            for current in nodes:
+                count = paths[current]
+
+                if count == 0:
+                    continue
+
+                for neighbor in graph[current]:
+                    next_paths[neighbor] += count
+
+            paths = next_paths
+
+            if length >= 2:
+                for target in nodes:
+                    if target == source:
+                        continue
+
+                    if target not in graph[source]:
+                        pair = (min(source, target), max(source, target))
+                        scores[pair] = scores.get(pair, 0) + (
+                            beta ** length
+                        ) * paths[target]
+
+    return scores
+
+
+def main():
+    filename = "contact-high-school-proj-graph.txt"
+
+    K = int(input("Enter K value: "))
+
+    graph = read_graph(filename)
+    nodes = sorted(graph.keys())
+
+    jaccard = []
+    cn_scores = []
+    aa_scores = []
+    pa_scores = []
+
+    for i in range(len(nodes)):
+        for j in range(i + 1, len(nodes)):
+            u = nodes[i]
+            v = nodes[j]
+
+            if v not in graph[u]:
+
+                # Jaccard
+                score = jaccard_score(graph, u, v)
+                jaccard.append((score, u, v))
+
+                # Common Neighbors
+                cn = common_neighbors_score(graph, u, v)
+                cn_scores.append((cn, u, v))
+
+                # Adamic-Adar
+                aa = adamic_adar_score(graph, u, v)
+                aa_scores.append((aa, u, v))
+
+                # Preferential Attachment
+                pa = preferential_attachment_score(graph, u, v)
+                pa_scores.append((pa, u, v))
+
+    jaccard.sort(reverse=True)
+    cn_scores.sort(reverse=True)
+    aa_scores.sort(reverse=True)
+    pa_scores.sort(reverse=True)
+
+    print("\nTop", K, "Jaccard Predictions:")
+    for score, u, v in jaccard[:K]:
+        print(u, v, f"{score:.6f}")
+
+    print("\nTop", K, "Common Neighbors Predictions:")
+    for score, u, v in cn_scores[:K]:
+        print(u, v, score)
+
+    print("\nTop", K, "Adamic-Adar Predictions:")
+    for score, u, v in aa_scores[:K]:
+        print(u, v, f"{score:.6f}")
+
+    print("\nTop", K, "Preferential Attachment Predictions:")
+    for score, u, v in pa_scores[:K]:
+        print(u, v, score)
+
+    # Save Jaccard
+    with open("Jaccard.txt", "w") as file:
+        for score, u, v in jaccard[:K]:
+            file.write(f"{u} {v} {score:.6f}\n")
+
+    # Save Common Neighbors
+    with open("CommonNeighbors.txt", "w") as file:
+        for score, u, v in cn_scores[:K]:
+            file.write(f"{u} {v} {score}\n")
+
+    # Save Adamic-Adar
+    with open("AdamicAdar.txt", "w") as file:
+        for score, u, v in aa_scores[:K]:
+            file.write(f"{u} {v} {score:.6f}\n")
+
+    # Save Preferential Attachment
+    with open("PreferentialAttachment.txt", "w") as file:
+        for score, u, v in pa_scores[:K]:
+            file.write(f"{u} {v} {score}\n")
+
+    # Calculate Katz
+    katz = katz_scores(graph)
+
+    top_katz = sorted(
+        [(score, u, v) for (u, v), score in katz.items()],
+        reverse=True
+    )
+
+    print("\nTop", K, "Katz Predictions:")
+    for score, u, v in top_katz[:K]:
+        print(u, v, f"{score:.6f}")
+
+    with open("Katz.txt", "w") as file:
+        for score, u, v in top_katz[:K]:
+            file.write(f"{u} {v} {score:.6f}\n")
+
+    print("\nAll predictions saved successfully!")
+
+
+if __name__ == "__main__":
+    main()
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+Question 6 – Formula-based implementation
+Task: Modify your original Link Prediction code to calculate the Resource Allocation score for missing links.
+
+Formula:
+\[
+RA(u,v)=\sum_{z\in\Gamma(u)\cap\Gamma(v)}
+\frac{1}{|\Gamma(z)|}
+\]
+
+
+# Link Prediction using Jaccard, Katz, CN, AA, PA and RA
+# DSA: Graphs, adjacency lists, sets, dictionaries
+
+import math
+
+
+def read_graph(filename):
+    graph = {}
+
+    with open(filename, "r") as file:
+        for line in file:
+            data = line.split()
+
+            if len(data) < 2:
+                continue
+
+            u = int(data[0])
+            v = int(data[1])
+
+            if u not in graph:
+                graph[u] = set()
+            if v not in graph:
+                graph[v] = set()
+
+            graph[u].add(v)
+            graph[v].add(u)
+
+    return graph
+
+
+def jaccard_score(graph, u, v):
+    common = graph[u] & graph[v]
+    total = graph[u] | graph[v]
+
+    if len(total) == 0:
+        return 0
+
+    return len(common) / len(total)
+
+
+def common_neighbors_score(graph, u, v):
+    return len(graph[u] & graph[v])
+
+
+def adamic_adar_score(graph, u, v):
+    common = graph[u] & graph[v]
+    score = 0
+
+    for z in common:
+        degree = len(graph[z])
+
+        if degree > 1:
+            score += 1 / math.log(degree)
+
+    return score
+
+
+def preferential_attachment_score(graph, u, v):
+    return len(graph[u]) * len(graph[v])
+
+
+# Resource Allocation formula
+def resource_allocation_score(graph, u, v):
+    common = graph[u] & graph[v]
+    score = 0
+
+    for z in common:
+        degree = len(graph[z])
+
+        if degree > 0:
+            score += 1 / degree
+
+    return score
+
+
+def katz_scores(graph, beta=0.1, max_length=6):
+    nodes = list(graph.keys())
+    scores = {}
+
+    for source in nodes:
+        paths = {node: 0 for node in nodes}
+        paths[source] = 1
+
+        for length in range(1, max_length + 1):
+            next_paths = {node: 0 for node in nodes}
+
+            for current in nodes:
+                count = paths[current]
+
+                if count == 0:
+                    continue
+
+                for neighbor in graph[current]:
+                    next_paths[neighbor] += count
+
+            paths = next_paths
+
+            if length >= 2:
+                for target in nodes:
+                    if target == source:
+                        continue
+
+                    if target not in graph[source]:
+                        pair = (min(source, target), max(source, target))
+                        scores[pair] = scores.get(pair, 0) + (
+                            beta ** length
+                        ) * paths[target]
+
+    return scores
+
+
+def main():
+    filename = "contact-high-school-proj-graph.txt"
+
+    K = int(input("Enter K value: "))
+
+    graph = read_graph(filename)
+    nodes = sorted(graph.keys())
+
+    jaccard = []
+    cn_scores = []
+    aa_scores = []
+    pa_scores = []
+    ra_scores = []
+
+    for i in range(len(nodes)):
+        for j in range(i + 1, len(nodes)):
+            u = nodes[i]
+            v = nodes[j]
+
+            if v not in graph[u]:
+
+                jaccard.append(
+                    (jaccard_score(graph, u, v), u, v)
+                )
+
+                cn_scores.append(
+                    (common_neighbors_score(graph, u, v), u, v)
+                )
+
+                aa_scores.append(
+                    (adamic_adar_score(graph, u, v), u, v)
+                )
+
+                pa_scores.append(
+                    (preferential_attachment_score(graph, u, v), u, v)
+                )
+
+                ra_scores.append(
+                    (resource_allocation_score(graph, u, v), u, v)
+                )
+
+    jaccard.sort(reverse=True)
+    cn_scores.sort(reverse=True)
+    aa_scores.sort(reverse=True)
+    pa_scores.sort(reverse=True)
+    ra_scores.sort(reverse=True)
+
+    results = [
+        ("Jaccard", jaccard, "Jaccard.txt"),
+        ("Common Neighbors", cn_scores, "CommonNeighbors.txt"),
+        ("Adamic-Adar", aa_scores, "AdamicAdar.txt"),
+        ("Preferential Attachment", pa_scores, "PreferentialAttachment.txt"),
+        ("Resource Allocation", ra_scores, "ResourceAllocation.txt")
+    ]
+
+    for name, scores, filename in results:
+        print("\nTop", K, name, "Predictions:")
+
+        for score, u, v in scores[:K]:
+            print(u, v, f"{score:.6f}")
+
+        with open(filename, "w") as file:
+            for score, u, v in scores[:K]:
+                file.write(f"{u} {v} {score:.6f}\n")
+
+    # Katz predictions
+    katz = katz_scores(graph)
+
+    top_katz = sorted(
+        [(score, u, v) for (u, v), score in katz.items()],
+        reverse=True
+    )
+
+    print("\nTop", K, "Katz Predictions:")
+
+    for score, u, v in top_katz[:K]:
+        print(u, v, f"{score:.6f}")
+
+    with open("Katz.txt", "w") as file:
+        for score, u, v in top_katz[:K]:
+            file.write(f"{u} {v} {score:.6f}\n")
+
+    print("\nAll predictions saved successfully!")
+
+
+if __name__ == "__main__":
+    main()
+
+/////////////////////////////////////////////////////////////////////////////////////////////////////
+Question 7 – Find the highest-degree node
+Task: Modify your original Link Prediction code to find and display the node having the maximum number of connections (highest degree).
+
+Requirements:
+1. Calculate the degree of every node.
+2. Find the node with the highest degree.
+3. Display its node ID and degree in the terminal.
+4. If multiple nodes have the same highest degree, display all of them.
+Hint – Formula:
+\[
+Degree(u)=|\Gamma(u)|
+\]
+
+# Link Prediction using Jaccard, Katz, CN, AA, PA and RA
+# DSA: Graphs, adjacency lists, sets, dictionaries
+
+import math
+
+
+def read_graph(filename):
+    graph = {}
+
+    with open(filename, "r") as file:
+        for line in file:
+            data = line.split()
+
+            if len(data) < 2:
+                continue
+
+            u = int(data[0])
+            v = int(data[1])
+
+            if u not in graph:
+                graph[u] = set()
+            if v not in graph:
+                graph[v] = set()
+
+            graph[u].add(v)
+            graph[v].add(u)
+
+    return graph
+
+
+def jaccard_score(graph, u, v):
+    common = graph[u] & graph[v]
+    total = graph[u] | graph[v]
+
+    if len(total) == 0:
+        return 0
+
+    return len(common) / len(total)
+
+
+def common_neighbors_score(graph, u, v):
+    return len(graph[u] & graph[v])
+
+
+def adamic_adar_score(graph, u, v):
+    common = graph[u] & graph[v]
+    score = 0
+
+    for z in common:
+        degree = len(graph[z])
+
+        if degree > 1:
+            score += 1 / math.log(degree)
+
+    return score
+
+
+def preferential_attachment_score(graph, u, v):
+    return len(graph[u]) * len(graph[v])
+
+
+def resource_allocation_score(graph, u, v):
+    common = graph[u] & graph[v]
+    score = 0
+
+    for z in common:
+        degree = len(graph[z])
+
+        if degree > 0:
+            score += 1 / degree
+
+    return score
+
+
+def katz_scores(graph, beta=0.1, max_length=6):
+    nodes = list(graph.keys())
+    scores = {}
+
+    for source in nodes:
+        paths = {node: 0 for node in nodes}
+        paths[source] = 1
+
+        for length in range(1, max_length + 1):
+            next_paths = {node: 0 for node in nodes}
+
+            for current in nodes:
+                count = paths[current]
+
+                if count == 0:
+                    continue
+
+                for neighbor in graph[current]:
+                    next_paths[neighbor] += count
+
+            paths = next_paths
+
+            if length >= 2:
+                for target in nodes:
+                    if target == source:
+                        continue
+
+                    if target not in graph[source]:
+                        pair = (min(source, target), max(source, target))
+                        scores[pair] = scores.get(pair, 0) + (
+                            beta ** length
+                        ) * paths[target]
+
+    return scores
+
+
+# Question 7: Find highest-degree node
+def highest_degree_node(graph):
+    degrees = {}
+
+    for node in graph:
+        degrees[node] = len(graph[node])
+
+    max_degree = max(degrees.values())
+
+    print("\nHighest Degree Node(s):")
+
+    for node, degree in degrees.items():
+        if degree == max_degree:
+            print("Node:", node, "Degree:", degree)
+
+
+def main():
+    filename = "contact-high-school-proj-graph.txt"
+
+    K = int(input("Enter K value: "))
+
+    graph = read_graph(filename)
+    nodes = sorted(graph.keys())
+
+    # Question 7 implementation
+    highest_degree_node(graph)
+
+    jaccard = []
+    cn_scores = []
+    aa_scores = []
+    pa_scores = []
+    ra_scores = []
+
+    for i in range(len(nodes)):
+        for j in range(i + 1, len(nodes)):
+            u = nodes[i]
+            v = nodes[j]
+
+            if v not in graph[u]:
+
+                jaccard.append(
+                    (jaccard_score(graph, u, v), u, v)
+                )
+
+                cn_scores.append(
+                    (common_neighbors_score(graph, u, v), u, v)
+                )
+
+                aa_scores.append(
+                    (adamic_adar_score(graph, u, v), u, v)
+                )
+
+                pa_scores.append(
+                    (preferential_attachment_score(graph, u, v), u, v)
+                )
+
+                ra_scores.append(
+                    (resource_allocation_score(graph, u, v), u, v)
+                )
+
+    jaccard.sort(reverse=True)
+    cn_scores.sort(reverse=True)
+    aa_scores.sort(reverse=True)
+    pa_scores.sort(reverse=True)
+    ra_scores.sort(reverse=True)
+
+    results = [
+        ("Jaccard", jaccard),
+        ("Common Neighbors", cn_scores),
+        ("Adamic-Adar", aa_scores),
+        ("Preferential Attachment", pa_scores),
+        ("Resource Allocation", ra_scores)
+    ]
+
+    with open("Predictions.txt", "w") as file:
+
+        for name, scores in results:
+            print("\nTop", K, name, "Predictions:")
+
+            file.write("\n" + name.upper() + " PREDICTIONS\n")
+
+            for score, u, v in scores[:K]:
+                print(u, v, f"{score:.6f}")
+                file.write(f"{u} {v} {score:.6f}\n")
+
+        katz = katz_scores(graph)
+
+        top_katz = sorted(
+            [(score, u, v) for (u, v), score in katz.items()],
+            reverse=True
+        )
+
+        print("\nTop", K, "Katz Predictions:")
+        file.write("\nKATZ PREDICTIONS\n")
+
+        for score, u, v in top_katz[:K]:
+            print(u, v, f"{score:.6f}")
+            file.write(f"{u} {v} {score:.6f}\n")
+
+    print("\nAll predictions saved in Predictions.txt")
+
+
+if __name__ == "__main__":
+    main()
+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+Q6. Preferential Attachment
+Question: Add Preferential Attachment using the formula:
+\[
+PA(u,v)=d(u)\times d(v)
+\]
+
+
+
+# Link Prediction using Jaccard, Katz and Preferential Attachment
+# DSA: Graphs, adjacency lists, sets, dictionaries
+
+def read_graph(filename):
+    graph = {}
+
+    with open(filename, "r") as file:
+        for line in file:
+            data = line.split()
+
+            if len(data) < 2:
+                continue
+
+            u = int(data[0])
+            v = int(data[1])
+
+            if u not in graph:
+                graph[u] = set()
+            if v not in graph:
+                graph[v] = set()
+
+            # Undirected graph; ignore edge weight
+            graph[u].add(v)
+            graph[v].add(u)
+
+    return graph
+
+
+def jaccard_score(graph, u, v):
+    neighbors_u = graph[u]
+    neighbors_v = graph[v]
+
+    common = len(neighbors_u & neighbors_v)
+    total = len(neighbors_u | neighbors_v)
+
+    if total == 0:
+        return 0
+
+    return common / total
+
+
+def katz_scores(graph, beta=0.1, max_length=6):
+    nodes = list(graph.keys())
+    scores = {}
+
+    for source in nodes:
+        paths = {node: 0 for node in nodes}
+        paths[source] = 1
+
+        for length in range(1, max_length + 1):
+            next_paths = {node: 0 for node in nodes}
+
+            for current in nodes:
+                count = paths[current]
+
+                if count == 0:
+                    continue
+
+                for neighbor in graph[current]:
+                    next_paths[neighbor] += count
+
+            paths = next_paths
+
+            if length >= 2:
+                for target in nodes:
+                    if target == source:
+                        continue
+
+                    if target not in graph[source]:
+                        pair = (min(source, target), max(source, target))
+                        scores[pair] = scores.get(pair, 0) + (
+                            beta ** length
+                        ) * paths[target]
+
+    return scores
+
+
+# QUESTION 6: Preferential Attachment
+# Formula: PA(u,v) = Degree(u) * Degree(v)
+
+def preferential_attachment(graph):
+    nodes = sorted(graph.keys())
+    scores = []
+
+    for i in range(len(nodes)):
+        for j in range(i + 1, len(nodes)):
+            u = nodes[i]
+            v = nodes[j]
+
+            # Consider only missing edges
+            if v not in graph[u]:
+                degree_u = len(graph[u])
+                degree_v = len(graph[v])
+
+                score = degree_u * degree_v
+                scores.append((score, u, v))
+
+    return scores
+
+
+def main():
+    filename = "contact-high-school-proj-graph.txt"
+    K = int(input("Enter K value: "))
+
+    graph = read_graph(filename)
+    nodes = sorted(graph.keys())
+
+    # Jaccard predictions
+    jaccard = []
+
+    for i in range(len(nodes)):
+        for j in range(i + 1, len(nodes)):
+            u = nodes[i]
+            v = nodes[j]
+
+            if v not in graph[u]:
+                score = jaccard_score(graph, u, v)
+                jaccard.append((score, u, v))
+
+    jaccard.sort(reverse=True)
+
+    with open("Jaccard.txt", "w") as file:
+        for score, u, v in jaccard[:K]:
+            file.write(f"{u} {v} {score:.6f}\n")
+
+    # Katz predictions
+    katz = katz_scores(graph)
+
+    top_katz = sorted(
+        [(score, u, v) for (u, v), score in katz.items()],
+        reverse=True
+    )
+
+    with open("Katz.txt", "w") as file:
+        for score, u, v in top_katz[:K]:
+            file.write(f"{u} {v} {score:.6f}\n")
+
+    # QUESTION 6: Preferential Attachment predictions
+    pa = preferential_attachment(graph)
+    pa.sort(reverse=True)
+
+    with open("PreferentialAttachment.txt", "w") as file:
+        for score, u, v in pa[:K]:
+            file.write(f"{u} {v} {score}\n")
+
+    print("Top", K, "Jaccard predictions saved to Jaccard.txt")
+    print("Top", K, "Katz predictions saved to Katz.txt")
+    print("Top", K, "Preferential Attachment saved to PreferentialAttachment.txt")
+
+
+if __name__ == "__main__":
+    main()
+/////////////////////////////////////////////////////////////////////////////////////////////////////
+
+Question 7 – Top K predictions for a given node
+Question: Ask the user to enter a node x and display only the top K predicted links involving that node.
+
+  
+# Link Prediction using Jaccard and Katz scores
+# DSA: Graphs, adjacency lists, sets, dictionaries
+
+def read_graph(filename):
+    graph = {}
+
+    with open(filename, "r") as file:
+        for line in file:
+            data = line.split()
+
+            if len(data) < 2:
+                continue
+
+            u = int(data[0])
+            v = int(data[1])
+
+            if u not in graph:
+                graph[u] = set()
+            if v not in graph:
+                graph[v] = set()
+
+            graph[u].add(v)
+            graph[v].add(u)
+
+    return graph
+
+
+def jaccard_score(graph, u, v):
+    neighbors_u = graph[u]
+    neighbors_v = graph[v]
+
+    common = len(neighbors_u & neighbors_v)
+    total = len(neighbors_u | neighbors_v)
+
+    if total == 0:
+        return 0
+
+    return common / total
+
+
+def katz_scores(graph, beta=0.1, max_length=6):
+    nodes = list(graph.keys())
+    scores = {}
+
+    for source in nodes:
+        paths = {node: 0 for node in nodes}
+        paths[source] = 1
+
+        for length in range(1, max_length + 1):
+            next_paths = {node: 0 for node in nodes}
+
+            for current in nodes:
+                count = paths[current]
+
+                if count == 0:
+                    continue
+
+                for neighbor in graph[current]:
+                    next_paths[neighbor] += count
+
+            paths = next_paths
+
+            if length >= 2:
+                for target in nodes:
+                    if target == source:
+                        continue
+
+                    if target not in graph[source]:
+                        pair = (min(source, target), max(source, target))
+                        scores[pair] = scores.get(pair, 0) + (
+                            beta ** length
+                        ) * paths[target]
+
+    return scores
+
+
+# QUESTION 7: Top K predictions for a specific node
+
+def top_k_for_node(scored, x, k):
+    result = []
+
+    for score, u, v in scored:
+        if u == x or v == x:
+            result.append((score, u, v))
+
+    return result[:k]
+
+
+def main():
+    filename = "contact-high-school-proj-graph.txt"
+    K = int(input("Enter K value: "))
+
+    graph = read_graph(filename)
+    nodes = sorted(graph.keys())
+
+    # Calculate Jaccard scores
+    jaccard = []
+
+    for i in range(len(nodes)):
+        for j in range(i + 1, len(nodes)):
+            u = nodes[i]
+            v = nodes[j]
+
+            if v not in graph[u]:
+                score = jaccard_score(graph, u, v)
+                jaccard.append((score, u, v))
+
+    jaccard.sort(reverse=True)
+
+    with open("Jaccard.txt", "w") as file:
+        for score, u, v in jaccard[:K]:
+            file.write(f"{u} {v} {score:.6f}\n")
+
+    # QUESTION 7: Get predictions for a specific node
+    x = int(input("Enter node for Q7: "))
+
+    node_predictions = top_k_for_node(jaccard, x, K)
+
+    with open("NodePredictions.txt", "w") as file:
+        for score, u, v in node_predictions:
+            file.write(f"{u} {v} {score:.6f}\n")
+
+    # Calculate Katz scores
+    katz = katz_scores(graph)
+
+    top_katz = sorted(
+        [(score, u, v) for (u, v), score in katz.items()],
+        reverse=True
+    )
+
+    with open("Katz.txt", "w") as file:
+        for score, u, v in top_katz[:K]:
+            file.write(f"{u} {v} {score:.6f}\n")
+
+    print("Top", K, "Jaccard predictions saved to Jaccard.txt")
+    print("Top", K, "Katz predictions saved to Katz.txt")
+    print("Node predictions saved to NodePredictions.txt")
+
+
+if __name__ == "__main__":
+    main()
