@@ -1,0 +1,1208 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Link Prediction – 51 Questions Implementation Guide
+Built around your existing link_prediction.py code
+Dataset: contact-high-school-proj-graph.txt
+Python only; no NetworkX or other graph library.
+
+Read this first
+This guide preserves the 51-question structure from your uploaded question sheet:
+
+Part A: 1 original project question
+Part B: 34 code-modification questions
+Part C: 16 questions about the fixed dataset
+Do not paste every snippet at once. Each question is a separate exam modification. Start from your original working file, add only the requested helper function(s), then add the small call shown for that question inside main().
+
+Your code's data format
+Your graph is an undirected adjacency dictionary:
+
+graph[u] is a Python set containing node u's neighbours.
+Jaccard entries are stored as (score, u, v).
+Katz entries are currently stored in a dictionary: {(u, v): score}.
+The source handout often uses (u, v, score). The implementations below are adapted to your current (score, u, v) format where convenient. Do not mix the two formats in one sorting operation.
+
+Where to paste code
+Helper function: paste below katz_scores() and above main(), unless the question says otherwise.
+Main call: paste inside main() at the location specified.
+Imports: put any required import at the very top of the file.
+No extra output files: the examples print results to the terminal. Only the original Part A question uses Jaccard.txt and Katz.txt because that is explicitly required by the project statement.
+Small useful helper functions
+Add these once if a question needs them:
+
+def all_non_edges(graph):
+    nodes = sorted(graph)
+    pairs = []
+    for i, u in enumerate(nodes):
+        for v in nodes[i + 1:]:
+            if v not in graph[u]:
+                pairs.append((u, v))
+    return pairs
+
+def ranked_score_tuples(scored):
+    # Input/output format: (score, u, v), highest score first.
+    return sorted(scored, key=lambda item: (-item[0], item[1], item[2]))
+
+def jaccard_list(graph):
+    result = []
+    for u, v in all_non_edges(graph):
+        result.append((jaccard_score(graph, u, v), u, v))
+    return ranked_score_tuples(result)
+
+def katz_list(graph):
+    # Converts your existing Katz dictionary to (score, u, v).
+    values = []
+    for (u, v), score in katz_scores(graph).items():
+        values.append((score, u, v))
+    return ranked_score_tuples(values)
+If a question needs deque, math, random, heapq, or bisect, add the relevant import at the top. Do not add imports you do not need.
+
+Part A – Original project (Question 1 of 51)
+A1. Original Link Prediction project
+Question (same meaning as the handout): Read the edge-list text file, ignore its weight column, build an undirected graph, score every missing edge using Jaccard and Katz (β = 0.1, path lengths 2–6), and output the top K predictions.
+
+Your current code already implements this question. Keep read_graph(), jaccard_score(), katz_scores(), and the original main() output sections. The input file has rows node1 node2 weight; your reader uses the first two columns, so the weight is ignored.
+
+Main call: run python link_prediction.py, enter K.
+Expected dataset checks from the handout: 327 nodes, 5,818 edges, 47,483 missing-edge candidates; top Jaccard pair (276, 291) score 0.6667; top Katz pair (285, 303) score 95.318.
+
+Part B – Practice changes (Questions 2–35 of 51)
+The handout labels these Q1–Q34. The guide labels them B-Q1 to B-Q34 to avoid confusing them with the original project question.
+
+B-Q1. Change Katz parameters
+Question: Run Katz with β = 0.05 and path lengths 2 to 4 (instead of β = 0.1 and lengths 2 to 6).
+
+Where to implement: Inside main(), replace the line katz = katz_scores(graph) with the call below. No helper function is needed.
+
+Code:
+
+katz = katz_scores(graph, beta=0.05, max_length=4)
+top_katz = sorted(
+    [(score, u, v) for (u, v), score in katz.items()],
+    reverse=True
+)
+print("Top Katz:", top_katz[:K])
+How to run / expected check: Use the same K already read by your program. Only the Katz ranking changes; Jaccard remains unchanged.
+
+B-Q2. Print node degrees and maximum-degree node
+Question: Print the degree of every node and the node with the highest degree.
+
+Where to implement: Inside main(), after graph = read_graph(filename).
+
+Code:
+
+degrees = {node: len(graph[node]) for node in graph}
+best = max(degrees, key=lambda node: (degrees[node], -node))
+
+for node in sorted(degrees):
+    print("Node", node, "degree", degrees[node])
+
+print("Highest degree node:", best, "degree:", degrees[best])
+How to run / expected check: No new function required. Node 107 has degree 87.
+
+B-Q3. Common Neighbours score
+Question: Add Common Neighbours, CN(u,v) = number of common neighbours. Rank missing edges by it.
+
+Where to implement: Paste helper below katz_scores(); call inside main().
+
+Code:
+
+def common_neighbour_scores(graph):
+    result = []
+    for u, v in all_non_edges(graph):
+        score = len(graph[u] & graph[v])
+        result.append((score, u, v))
+    return ranked_score_tuples(result)
+
+# Inside main():
+cn = common_neighbour_scores(graph)
+print("Top Common Neighbours:", cn[:K])
+How to run / expected check: Use print in main(); no new TXT file. Top pair (17, 94) has score 37.
+
+B-Q4. Adamic–Adar score
+Question: Add Adamic–Adar: AA(u,v) = sum of 1/log(degree(z)) over common neighbours z.
+
+Where to implement: Add import math at top. Paste helper below katz_scores().
+
+Code:
+
+def adamic_adar_scores(graph):
+    result = []
+    for u, v in all_non_edges(graph):
+        common = graph[u] & graph[v]
+        score = sum(1 / math.log(len(graph[z])) for z in common
+                    if len(graph[z]) > 1)
+        result.append((score, u, v))
+    return ranked_score_tuples(result)
+
+# Inside main():
+aa = adamic_adar_scores(graph)
+print("Top Adamic-Adar:", aa[:K])
+How to run / expected check: Call after graph is loaded. Top pair (17, 94), approximately 9.9407.
+
+B-Q5. Resource Allocation score
+Question: Add Resource Allocation: RA(u,v) = sum of 1/degree(z) over common neighbours.
+
+Where to implement: Paste helper below katz_scores().
+
+Code:
+
+def resource_allocation_scores(graph):
+    result = []
+    for u, v in all_non_edges(graph):
+        common = graph[u] & graph[v]
+        score = sum(1 / len(graph[z]) for z in common if len(graph[z]) > 0)
+        result.append((score, u, v))
+    return ranked_score_tuples(result)
+
+# Inside main():
+ra = resource_allocation_scores(graph)
+print("Top Resource Allocation:", ra[:K])
+How to run / expected check: Call after graph loading. Top pair (20, 112), approximately 0.9119.
+
+B-Q6. Preferential Attachment
+Question: Add Preferential Attachment: PA(u,v) = degree(u) × degree(v).
+
+Where to implement: Paste helper below katz_scores(); call inside main().
+
+Code:
+
+def preferential_attachment_scores(graph):
+    result = []
+    for u, v in all_non_edges(graph):
+        score = len(graph[u]) * len(graph[v])
+        result.append((score, u, v))
+    return ranked_score_tuples(result)
+
+# Inside main():
+pa = preferential_attachment_scores(graph)
+print("Top Preferential Attachment:", pa[:K])
+How to run / expected check: Use existing K. No extra file. Top pair (60, 107) has score 7308.
+
+B-Q7. Top K predictions involving one node
+Question: For a given node x, print the top K predicted links that involve x only.
+
+Where to implement: Paste helper below katz_scores(); call after jaccard = jaccard_list(graph) in main().
+
+Code:
+
+def top_k_for_node(scored, x, k):
+    # scored entries are (score, u, v), already sorted highest first.
+    return [item for item in scored if item[1] == x or item[2] == x][:k]
+
+# Inside main():
+jaccard_ranked = jaccard_list(graph)
+x = int(input("Enter node x: "))
+print("Top links involving", x, ":", top_k_for_node(jaccard_ranked, x, K))
+How to run / expected check: Do not ask for K again; reuse K. For node 1, the first Jaccard prediction is (1, 153) with score 0.6061.
+
+B-Q8. Overlap between top Jaccard and Katz
+Question: Print how many edges are common to the top K Jaccard list and top K Katz list.
+
+Where to implement: Paste helper below katz_scores(); call inside main().
+
+Code:
+
+def top_k_overlap(jaccard_ranked, katz_ranked, k):
+    j_pairs = {(u, v) for score, u, v in jaccard_ranked[:k]}
+    k_pairs = {(u, v) for score, u, v in katz_ranked[:k]}
+    return sorted(j_pairs & k_pairs)
+
+# Inside main():
+jc_ranked = jaccard_list(graph)
+ks_ranked = katz_list(graph)
+common = top_k_overlap(jc_ranked, ks_ranked, K)
+print("Common top-K edges:", common)
+print("Number of common edges:", len(common))
+How to run / expected check: Use the same K. K = 65 gives 2 common edges.
+
+B-Q9. Weighted Jaccard
+Question: Use edge weights w from the file: weighted Jaccard = sum(min weights) / sum(max weights) over the neighbour union.
+
+Where to implement: Your current read_graph() discards weights. For this question only, add the weighted reader below and use it in main(). This keeps your unweighted graph code intact.
+
+Code:
+
+def read_weighted_graph(filename):
+    weighted = {}
+    with open(filename) as file:
+        for line in file:
+            parts = line.split()
+            if len(parts) < 3:
+                continue
+            u, v, w = int(parts[0]), int(parts[1]), float(parts[2])
+            if u == v:
+                continue
+            weighted.setdefault(u, {})[v] = w
+            weighted.setdefault(v, {})[u] = w
+    return weighted
+
+def weighted_jaccard_scores(weighted):
+    nodes = sorted(weighted)
+    result = []
+    for i, u in enumerate(nodes):
+        for v in nodes[i + 1:]:
+            if v in weighted[u]:
+                continue
+            num = den = 0.0
+            for z in set(weighted[u]) | set(weighted[v]):
+                a = weighted[u].get(z, 0.0)
+                b = weighted[v].get(z, 0.0)
+                num += min(a, b)
+                den += max(a, b)
+            result.append((num / den if den else 0.0, u, v))
+    return ranked_score_tuples(result)
+
+# Inside main():
+weighted = read_weighted_graph(filename)
+wj = weighted_jaccard_scores(weighted)
+print("Top Weighted Jaccard:", wj[:K])
+How to run / expected check: Use the same dataset path; print to terminal. Top pair (273, 313), approximately 0.3571.
+
+B-Q10. List simple paths of exact length
+Question: List all simple paths (no repeated node) of exactly length l between s and t using DFS.
+
+Where to implement: Paste helper below katz_scores(); call inside main().
+
+Code:
+
+def simple_paths_exact_length(graph, s, t, length):
+    paths = []
+    def dfs(current, path):
+        if len(path) - 1 == length:
+            if current == t:
+                paths.append(path.copy())
+            return
+        for neighbour in graph[current]:
+            if neighbour not in path:
+                path.append(neighbour)
+                dfs(neighbour, path)
+                path.pop()
+    dfs(s, [s])
+    return paths
+
+# Inside main():
+s = int(input("Start node: "))
+t = int(input("End node: "))
+length = int(input("Path length: "))
+paths = simple_paths_exact_length(graph, s, t, length)
+print("Number of paths:", len(paths))
+print("Paths:", paths)
+How to run / expected check: Input example: s=285, t=303, length=3. 1,272 simple paths.
+
+B-Q11. Shortest-distance score using BFS
+Question: Score each missing edge by shortest distance using BFS (smaller distance = higher score).
+
+Where to implement: Add from collections import deque at top. Paste helpers below katz_scores().
+
+Code:
+
+def bfs_distances(source, graph):
+    distance = {source: 0}
+    queue = deque([source])
+    while queue:
+        current = queue.popleft()
+        for neighbour in graph[current]:
+            if neighbour not in distance:
+                distance[neighbour] = distance[current] + 1
+                queue.append(neighbour)
+    return distance
+
+def shortest_distance_scores(graph):
+    result = []
+    nodes = sorted(graph)
+    for i, u in enumerate(nodes):
+        distances = bfs_distances(u, graph)
+        for v in nodes[i + 1:]:
+            if v not in graph[u]:
+                d = distances.get(v)
+                score = 1 / d if d else 0.0
+                result.append((score, u, v))
+    return ranked_score_tuples(result)
+
+# Inside main():
+distance_ranked = shortest_distance_scores(graph)
+print("Top distance predictions:", distance_ranked[:K])
+How to run / expected check: Call after graph loading. Distance-2 missing edges score 0.5.
+
+B-Q12. Katz using matrix powers
+Question: Compute Katz using matrix powers A² through A⁶ and show it matches the walk-based Katz result.
+
+Where to implement: Add this helper below katz_scores(). This is an alternative implementation for comparison; do not replace your normal Katz function.
+
+Code:
+
+def katz_matrix_scores(graph, beta=0.1, max_length=6):
+    nodes = sorted(graph)
+    n = len(nodes)
+    index = {node: i for i, node in enumerate(nodes)}
+    A = [[0] * n for _ in range(n)]
+    for u in nodes:
+        for v in graph[u]:
+            A[index[u]][index[v]] = 1
+
+    def multiply_by_A(matrix):
+        result = [[0] * n for _ in range(n)]
+        for i, u in enumerate(nodes):
+            for neighbour in graph[u]:
+                j = index[neighbour]
+                for col in range(n):
+                    result[i][col] += matrix[j][col]
+        return result
+
+    power = A
+    total = [[0.0] * n for _ in range(n)]
+    for length in range(2, max_length + 1):
+        power = multiply_by_A(power)
+        factor = beta ** length
+        for i in range(n):
+            for j in range(n):
+                total[i][j] += factor * power[i][j]
+
+    result = {}
+    for i, u in enumerate(nodes):
+        for j in range(i + 1, n):
+            v = nodes[j]
+            if v not in graph[u]:
+                result[(u, v)] = total[i][j]
+    return result
+
+# Inside main(): compare a selected pair
+matrix_katz = katz_matrix_scores(graph)
+normal_katz = katz_scores(graph)
+pair = (285, 303)
+print("Matrix Katz:", matrix_katz.get(pair, 0))
+print("Walk Katz:", normal_katz.get(pair, 0))
+How to run / expected check: Run only when specifically asked; matrix multiplication is heavier than your current method. Maximum difference from walk version should be 0.0, subject to numeric precision.
+
+B-Q13. Hide 10% of edges and evaluate Jaccard
+Question: Hide 10% of edges, predict using the remaining 90% with Jaccard, and count how many top K predictions are hidden edges.
+
+Where to implement: Add import random at top. Paste helper below katz_scores().
+
+Code:
+
+def precision_at_k_jaccard(graph, k, seed=1):
+    edges = [(u, v) for u in graph for v in graph[u] if u < v]
+    random.Random(seed).shuffle(edges)
+    cut = len(edges) // 10
+    hidden = set(edges[:cut])
+    kept = edges[cut:]
+
+    test_graph = {}
+    for u, v in kept:
+        test_graph.setdefault(u, set()).add(v)
+        test_graph.setdefault(v, set()).add(u)
+
+    scored = jaccard_list(test_graph)
+    top = scored[:k]
+    hits = sum(1 for score, u, v in top if (u, v) in hidden)
+    return hits, hits / k if k else 0.0
+
+# Inside main():
+hits, precision = precision_at_k_jaccard(graph, K)
+print("Hidden-edge hits:", hits, "Precision@K:", precision)
+How to run / expected check: Uses a fixed seed so the split is repeatable. K=50: 36 hits (72%) on the handout's fixed dataset.
+
+B-Q14. Graph summary
+Question: Print |V|, |E|, |U|, |U−E|, minimum/maximum/average degree, and isolated-node count.
+
+Where to implement: Paste helper below katz_scores(); call inside main().
+
+Code:
+
+def graph_summary(graph):
+    n = len(graph)
+    edge_count = sum(len(neighbours) for neighbours in graph.values()) // 2
+    possible = n * (n - 1) // 2
+    degrees = [len(neighbours) for neighbours in graph.values()]
+    return {
+        "V": n, "E": edge_count, "U": possible, "U-E": possible - edge_count,
+        "min_degree": min(degrees), "max_degree": max(degrees),
+        "average_degree": sum(degrees) / n if n else 0,
+        "isolated": sum(1 for d in degrees if d == 0)
+    }
+
+# Inside main():
+print(graph_summary(graph))
+How to run / expected check: No additional imports. 327, 5818, 53301, 47483; min/max/average degree 2 / 87 / 35.58; 0 isolated.
+
+B-Q15. Neighbour list and edge check
+Question: Print the adjacency list of node a and say whether (a,b) is an existing edge.
+
+Where to implement: Add the call inside main() after graph loading.
+
+Code:
+
+a = int(input("Enter node a: "))
+b = int(input("Enter node b: "))
+if a in graph:
+    print("Neighbours of", a, ":", sorted(graph[a]))
+    print("Is", (a, b), "an existing edge?", b in graph[a])
+else:
+    print("Node", a, "does not exist.")
+How to run / expected check: Use nodes present in your dataset. Node 1 has 26 neighbours; (1,2) is an edge.
+
+B-Q16. Jaccard and Katz score for one pair
+Question: For a given pair (a,b), print its Jaccard and Katz score without scoring all pairs.
+
+Where to implement: Paste helper below katz_scores(); call inside main().
+
+Code:
+
+def scores_for_one_pair(graph, a, b, beta=0.1, max_length=6):
+    if a not in graph or b not in graph:
+        return None
+    if b in graph[a]:
+        return None
+    jc = jaccard_score(graph, a, b)
+
+    # Count walks from a to every node, one length at a time.
+    paths = {node: 0 for node in graph}
+    paths[a] = 1
+    ks = 0.0
+    for length in range(1, max_length + 1):
+        next_paths = {node: 0 for node in graph}
+        for current, count in paths.items():
+            for neighbour in graph[current]:
+                next_paths[neighbour] += count
+        paths = next_paths
+        if length >= 2:
+            ks += (beta ** length) * paths[b]
+    return jc, ks
+
+# Inside main():
+a = int(input("Enter first node: "))
+b = int(input("Enter second node: "))
+print("Pair scores:", scores_for_one_pair(graph, a, b))
+How to run / expected check: Pair must be a non-edge. (285,303) gives Jaccard 0.48 and Katz 95.318.
+
+B-Q17. Bottom K / least likely edges
+Question: Print the K least likely edges (lowest score first).
+
+Where to implement: Paste helper below katz_scores(); call inside main().
+
+Code:
+
+def bottom_k(scored, k):
+    return sorted(scored, key=lambda item: (item[0], item[1], item[2]))[:k]
+
+# Inside main():
+jc_ranked = jaccard_list(graph)
+print("Bottom K Jaccard:", bottom_k(jc_ranked, K))
+How to run / expected check: Use score tuples (score,u,v). Bottom 3 Jaccard pairs: (1,4), (1,7), (1,8), all score 0.
+
+B-Q18. Threshold filter
+Question: Output every missing edge whose score is at least a given threshold, and print how many there are.
+
+Where to implement: Paste helper below katz_scores(); call inside main().
+
+Code:
+
+def scores_above_threshold(scored, threshold):
+    selected = [item for item in scored if item[0] >= threshold]
+    return ranked_score_tuples(selected)
+
+# Inside main():
+threshold = float(input("Enter score threshold: "))
+jc_ranked = jaccard_list(graph)
+selected = scores_above_threshold(jc_ranked, threshold)
+print("Matching edges:", selected)
+print("Count:", len(selected))
+How to run / expected check: Example threshold 0.5. Jaccard ≥ 0.5 gives 59 edges.
+
+B-Q19. List common neighbours of a pair
+Question: Print the list of common neighbours of a pair.
+
+Where to implement: Add call inside main() after graph loading.
+
+Code:
+
+a = int(input("Enter node a: "))
+b = int(input("Enter node b: "))
+if a in graph and b in graph:
+    print("Common neighbours:", sorted(graph[a] & graph[b]))
+else:
+    print("One or both nodes do not exist.")
+How to run / expected check: No helper required. (285,303) has 36 common neighbours.
+
+B-Q20. Katz term-by-term breakdown
+Question: For a pair, show Katz term by term: for each length l, number of routes and β^l times that number.
+
+Where to implement: Add from collections import deque only if you use BFS elsewhere; this particular walk counter needs no import. Paste helper below katz_scores().
+
+Code:
+
+def katz_breakdown(graph, a, b, beta=0.1, max_length=6):
+    paths = {node: 0 for node in graph}
+    paths[a] = 1
+    rows = []
+    for length in range(1, max_length + 1):
+        next_paths = {node: 0 for node in graph}
+        for current, count in paths.items():
+            for neighbour in graph[current]:
+                next_paths[neighbour] += count
+        paths = next_paths
+        if length >= 2:
+            count = paths[b]
+            rows.append((length, count, (beta ** length) * count))
+    return rows
+
+# Inside main():
+a, b = 285, 303
+for length, count, contribution in katz_breakdown(graph, a, b):
+    print(length, count, contribution)
+How to run / expected check: Can replace the fixed pair with input values. Counts for lengths 2–6: 36, 1272, 48868, 1841679, 70382645.
+
+B-Q21. Five similarity measures
+Question: Add Salton, Sørensen, Hub Promoted, Hub Depressed and LHN scores using common-neighbour count and node degrees.
+
+Where to implement: Add import math at top. Paste helper below katz_scores().
+
+Code:
+
+def similarity_scores(graph, kind):
+    result = []
+    for u, v in all_non_edges(graph):
+        du, dv = len(graph[u]), len(graph[v])
+        common = len(graph[u] & graph[v])
+        if kind == "salton":
+            score = common / math.sqrt(du * dv) if du and dv else 0.0
+        elif kind == "sorensen":
+            score = 2 * common / (du + dv) if du + dv else 0.0
+        elif kind == "hub_promoted":
+            score = common / min(du, dv) if min(du, dv) else 0.0
+        elif kind == "hub_depressed":
+            score = common / max(du, dv) if max(du, dv) else 0.0
+        elif kind == "lhn":
+            score = common / (du * dv) if du and dv else 0.0
+        else:
+            raise ValueError("Unknown similarity kind")
+        result.append((score, u, v))
+    return ranked_score_tuples(result)
+
+# Inside main():
+kind = input("Choose salton/sorensen/hub_promoted/hub_depressed/lhn: ")
+print(similarity_scores(graph, kind)[:K])
+How to run / expected check: Enter one of the five exact names. Salton top pair (276,291), approximately 0.803.
+
+B-Q22. Add and remove an edge
+Question: Add an edge to and remove an edge from the stored graph, keeping adjacency lists sorted.
+
+Where to implement: Your graph uses sets, so sorted adjacency lists are not stored. Add this helper below katz_scores(); the set stays the source of truth.
+
+Code:
+
+def add_edge(graph, a, b):
+    if a == b or (a in graph and b in graph[a]):
+        return False
+    graph.setdefault(a, set()).add(b)
+    graph.setdefault(b, set()).add(a)
+    return True
+
+def remove_edge(graph, a, b):
+    if a not in graph or b not in graph[a]:
+        return False
+    graph[a].remove(b)
+    graph[b].remove(a)
+    return True
+
+# Inside main():
+print("Add:", add_edge(graph, 1, 3))
+print("Add duplicate:", add_edge(graph, 1, 3))
+print("Remove:", remove_edge(graph, 1, 3))
+How to run / expected check: Set iteration is unordered; use sorted(graph[a]) whenever printing. Adding (1,3) True; adding again False; removing True.
+
+B-Q23. Best predicted partner for every node
+Question: For every node, print its single best predicted partner.
+
+Where to implement: Paste helper below katz_scores(); call inside main().
+
+Code:
+
+def best_partner_for_each_node(scored):
+    best = {}
+    for score, u, v in ranked_score_tuples(scored):
+        if u not in best:
+            best[u] = (v, score)
+        if v not in best:
+            best[v] = (u, score)
+    return best
+
+# Inside main():
+jc_ranked = jaccard_list(graph)
+best = best_partner_for_each_node(jc_ranked)
+for node in sorted(best):
+    print(node, "->", best[node])
+How to run / expected check: Uses Jaccard score tuples. Node 1 -> partner 153, score 0.6061.
+
+B-Q24. Degree distribution
+Question: Print the degree distribution: how many nodes have each degree.
+
+Where to implement: Paste helper below katz_scores(); call inside main().
+
+Code:
+
+def degree_distribution(graph):
+    distribution = {}
+    for node in graph:
+        degree = len(graph[node])
+        distribution[degree] = distribution.get(degree, 0) + 1
+    return dict(sorted(distribution.items()))
+
+# Inside main():
+print("Degree distribution:", degree_distribution(graph))
+How to run / expected check: No additional import. Starts (2,1), (4,1), (5,1), (6,1), (8,2).
+
+B-Q25. Combine Jaccard and Katz by rank voting
+Question: Combine Jaccard and Katz rankings by rank voting (higher total points = better).
+
+Where to implement: Paste helper below katz_scores(); call inside main().
+
+Code:
+
+def combine_rankings(jaccard_ranked, katz_ranked):
+    j_rank = {(u, v): i for i, (score, u, v) in enumerate(jaccard_ranked)}
+    k_rank = {(u, v): i for i, (score, u, v) in enumerate(katz_ranked)}
+    n = len(jaccard_ranked)
+    combined = []
+    for u, v in j_rank:
+        points = (n - j_rank[(u, v)]) + (n - k_rank[(u, v)])
+        combined.append((points, u, v))
+    return ranked_score_tuples(combined)
+
+# Inside main():
+jc_ranked = jaccard_list(graph)
+ks_ranked = katz_list(graph)
+print("Combined ranking:", combine_rankings(jc_ranked, ks_ranked)[:K])
+How to run / expected check: Both rankings must cover the same non-edge candidates. Top combined pair (285,303).
+
+B-Q26. Ties at rank K
+Question: At position K, report the K-th score, how many edges share it, and how many distinct scores exist.
+
+Where to implement: Paste helper below katz_scores(); call inside main().
+
+Code:
+
+def ties_at_k(scored, k):
+    ranked = ranked_score_tuples(scored)
+    if k < 1 or k > len(ranked):
+        return None
+    kth_score = ranked[k - 1][0]
+    tied_count = sum(1 for score, u, v in ranked if score == kth_score)
+    distinct_count = len({score for score, u, v in ranked})
+    return kth_score, tied_count, distinct_count
+
+# Inside main():
+jc_ranked = jaccard_list(graph)
+print("Ties at K:", ties_at_k(jc_ranked, K))
+How to run / expected check: Ensure K is at least 1 and not larger than candidate count. Jaccard K=65: score 0.4906, 2 edges tied, 1311 distinct scores.
+
+B-Q27. Triangles and clustering coefficient
+Question: Count triangles and compute each node's local clustering coefficient C(x) = 2T(x)/(d(x)(d(x)-1)).
+
+Where to implement: Paste helper below katz_scores(); call inside main().
+
+Code:
+
+def clustering_coefficients(graph):
+    coefficients = {}
+    triangle_sum = 0
+    for x in graph:
+        neighbours = graph[x]
+        degree = len(neighbours)
+        twice_triangles = sum(len(neighbours & graph[y]) for y in neighbours)
+        triangles_at_x = twice_triangles // 2
+        triangle_sum += triangles_at_x
+        coefficients[x] = (2 * triangles_at_x / (degree * (degree - 1))
+                           if degree > 1 else 0.0)
+    total_triangles = triangle_sum // 3
+    return coefficients, total_triangles
+
+# Inside main():
+coefficients, triangles = clustering_coefficients(graph)
+print("Triangle count:", triangles)
+print("Average clustering:", sum(coefficients.values()) / len(coefficients))
+print("Node 107 clustering:", coefficients[107])
+How to run / expected check: No extra imports. 34,220 triangles; average clustering 0.5035.
+
+B-Q28. Connected components using BFS
+Question: Find connected components with BFS: how many components and their sizes.
+
+Where to implement: Add from collections import deque at top; paste helper below katz_scores().
+
+Code:
+
+def connected_components(graph):
+    seen = set()
+    sizes = []
+    for start in graph:
+        if start in seen:
+            continue
+        queue = deque([start])
+        seen.add(start)
+        size = 0
+        while queue:
+            x = queue.popleft()
+            size += 1
+            for y in graph[x]:
+                if y not in seen:
+                    seen.add(y)
+                    queue.append(y)
+        sizes.append(size)
+    return len(sizes), sorted(sizes, reverse=True)
+
+# Inside main():
+print("Components:", connected_components(graph))
+How to run / expected check: Call after graph loading. One component of 327 nodes.
+
+B-Q29. Diameter and average shortest path
+Question: Compute the diameter and average shortest-path length using BFS from every node.
+
+Where to implement: Add from collections import deque at top; paste helper below katz_scores().
+
+Code:
+
+def distances_from(source, graph):
+    dist = {source: 0}
+    queue = deque([source])
+    while queue:
+        x = queue.popleft()
+        for y in graph[x]:
+            if y not in dist:
+                dist[y] = dist[x] + 1
+                queue.append(y)
+    return dist
+
+def diameter_and_average(graph):
+    diameter = total = pairs = 0
+    for source in graph:
+        dist = distances_from(source, graph)
+        for target, d in dist.items():
+            if target != source:
+                diameter = max(diameter, d)
+                total += d
+                pairs += 1
+    return diameter, total / pairs if pairs else 0
+
+# Inside main():
+print("Diameter and average path:", diameter_and_average(graph))
+How to run / expected check: Graph is connected in this dataset. Diameter 4; average shortest path 2.1594.
+
+B-Q30. Simple-path Katz versus walk Katz for one pair
+Question: For one pair, compute Katz using simple paths (lengths 2 to lmax) and compare it with the walk version.
+
+Where to implement: Paste helper below katz_scores().
+
+Code:
+
+def count_simple_paths(graph, start, target, length):
+    def dfs(current, remaining, visited):
+        if remaining == 0:
+            return 1 if current == target else 0
+        total = 0
+        for neighbour in graph[current]:
+            if neighbour not in visited:
+                visited.add(neighbour)
+                total += dfs(neighbour, remaining - 1, visited)
+                visited.remove(neighbour)
+        return total
+    return dfs(start, length, {start})
+
+def compare_simple_and_walk_katz(graph, a, b, beta=0.1, max_length=4):
+    simple = sum(beta ** length * count_simple_paths(graph, a, b, length)
+                 for length in range(2, max_length + 1))
+    paths = {node: 0 for node in graph}
+    paths[a] = 1
+    walks_score = 0.0
+    for length in range(1, max_length + 1):
+        nxt = {node: 0 for node in graph}
+        for current, count in paths.items():
+            for neighbour in graph[current]:
+                nxt[neighbour] += count
+        paths = nxt
+        if length >= 2:
+            walks_score += beta ** length * paths[b]
+    return simple, walks_score
+
+# Inside main():
+print(compare_simple_and_walk_katz(graph, 285, 303))
+How to run / expected check: Use a modest max_length because simple-path DFS can grow rapidly. (285,303), lengths 2–4: simple 5.9608; walks 6.5188.
+
+B-Q31. Top K using a heap
+Question: Get top K without sorting all missing-edge pairs (use a heap) and check it equals the sorted result.
+
+Where to implement: Add import heapq at top. Paste helper below katz_scores().
+
+Code:
+
+def top_k_with_heap(scored, k):
+    # scored uses (score, u, v); nsmallest on negative score gives highest first.
+    return heapq.nsmallest(k, scored, key=lambda item: (-item[0], item[1], item[2]))
+
+# Inside main():
+jc_all = jaccard_list(graph)
+heap_top = top_k_with_heap(jc_all, K)
+sorted_top = ranked_score_tuples(jc_all)[:K]
+print("Heap matches sorted result:", heap_top == sorted_top)
+How to run / expected check: Use the same tie-breaking rule in both methods. Matches sorted result: True.
+
+B-Q32. Evaluate scorer using train/test edge split
+Question: Evaluate a scorer: hide 10% of edges, predict, and report precision at K.
+
+Where to implement: Add import random at top. Paste helper below katz_scores().
+
+Code:
+
+def precision_at_k(graph, k, scorer="jaccard", seed=1):
+    edges = [(u, v) for u in graph for v in graph[u] if u < v]
+    random.Random(seed).shuffle(edges)
+    cut = int(len(edges) * 0.1)
+    hidden = set(edges[:cut])
+    train = edges[cut:]
+
+    train_graph = {}
+    for u, v in train:
+        train_graph.setdefault(u, set()).add(v)
+        train_graph.setdefault(v, set()).add(u)
+
+    if scorer == "jaccard":
+        scored = jaccard_list(train_graph)
+    elif scorer == "katz":
+        scored = katz_list(train_graph)
+    else:
+        raise ValueError("scorer must be jaccard or katz")
+
+    top = scored[:k]
+    hits = sum(1 for score, u, v in top if (u, v) in hidden)
+    return hits, hits / k if k else 0.0
+
+# Inside main():
+print("Jaccard evaluation:", precision_at_k(graph, K, "jaccard"))
+print("Katz evaluation:", precision_at_k(graph, K, "katz"))
+How to run / expected check: Fixed seed 1 makes the result repeatable. K=50: Jaccard 36 hits; Katz 25 hits.
+
+B-Q33. AUC evaluation
+Question: Compute AUC: how often does a random hidden true edge score higher than a random non-edge? Ties count 0.5.
+
+Where to implement: Add import random at top. Paste helper below katz_scores(). This works with score tuples (score,u,v).
+
+Code:
+
+def auc_evaluation(graph, scorer="jaccard", samples=2000, seed=1):
+    edges = [(u, v) for u in graph for v in graph[u] if u < v]
+    random.Random(seed).shuffle(edges)
+    cut = len(edges) // 10
+    hidden = set(edges[:cut])
+    train = edges[cut:]
+
+    train_graph = {}
+    for u, v in train:
+        train_graph.setdefault(u, set()).add(v)
+        train_graph.setdefault(v, set()).add(u)
+
+    if scorer == "jaccard":
+        scored = jaccard_list(train_graph)
+    elif scorer == "katz":
+        scored = katz_list(train_graph)
+    else:
+        raise ValueError("scorer must be jaccard or katz")
+
+    score_map = {(u, v): score for score, u, v in scored}
+    positives = [edge for edge in hidden if edge in score_map]
+    negatives = [edge for edge in score_map if edge not in hidden]
+    if not positives or not negatives:
+        return None
+
+    rng = random.Random(seed)
+    wins = 0.0
+    for _ in range(samples):
+        positive = rng.choice(positives)
+        negative = rng.choice(negatives)
+        if score_map[positive] > score_map[negative]:
+            wins += 1
+        elif score_map[positive] == score_map[negative]:
+            wins += 0.5
+    return wins / samples
+
+# Inside main():
+print("Jaccard AUC:", auc_evaluation(graph, "jaccard"))
+print("Katz AUC:", auc_evaluation(graph, "katz"))
+How to run / expected check: Needs hidden edges from a train/test split such as B-Q32. Print auc_score(scored, hidden_edges) after creating both. Handout check: Jaccard 0.932; Katz 0.859.
+
+B-Q34. Validate a saved output file
+Question: Validate an output file: scores never increase, no pair is listed twice, and no listed pair is an existing edge.
+
+Where to implement: Because you requested no extra TXT files, validate an in-memory ranked list instead of reading a separate output file. Paste helper below katz_scores().
+
+Code:
+
+def validate_ranked_predictions(scored, graph):
+    ranked = ranked_score_tuples(scored)
+    scores = [item[0] for item in ranked]
+    pairs = [(item[1], item[2]) for item in ranked]
+    return {
+        "non_increasing": all(scores[i] >= scores[i + 1]
+                              for i in range(len(scores) - 1)),
+        "no_duplicates": len(pairs) == len(set(pairs)),
+        "no_existing_edge": all(v not in graph[u] for u, v in pairs)
+    }
+
+# Inside main():
+jc_ranked = jaccard_list(graph)
+print("Validation:", validate_ranked_predictions(jc_ranked, graph))
+How to run / expected check: No new file needed. The original question's file-based version requires a saved file; this is the equivalent in-memory validation adapted to your preference. All three checks should be True.
+
+Part C – Dataset questions (Questions 36–51 of 51)
+These questions ask for facts about the fixed graph. They are not all new link-prediction algorithms. Add only the small print block for the question you are practising. Most can be pasted directly inside main() after graph = read_graph(filename).
+
+C-D1. Degree of node 1 and node 107
+Question: What is the degree of node 1 and of node 107?
+
+Where to implement: Inside main() after graph loading.
+
+Code:
+
+print(len(graph[1]), len(graph[107]))
+Expected check: 26 and 87.
+
+C-D2. Count nodes by degree ranges
+Question: How many nodes have degree ≥ 50? How many have degree ≤ 10?
+
+Where to implement: Inside main().
+
+Code:
+
+degrees = [len(graph[node]) for node in graph]
+print(sum(d >= 50 for d in degrees), sum(d <= 10 for d in degrees))
+Expected check: 44 and 10.
+
+C-D3. Check whether two pairs are edges
+Question: Is (1,2) an edge? Is (1,3)?
+
+Where to implement: Inside main().
+
+Code:
+
+print(2 in graph[1], 3 in graph[1])
+Expected check: True, False.
+
+C-D4. Common-neighbour counts for two pairs
+Question: How many common neighbours do (285,303) and (1,153) have?
+
+Where to implement: Inside main().
+
+Code:
+
+print(len(graph[285] & graph[303]), len(graph[1] & graph[153]))
+Expected check: 36 and 20.
+
+C-D5. Lowest-degree node and neighbours
+Question: Which node has the lowest degree, and who are its neighbours?
+
+Where to implement: Inside main().
+
+Code:
+
+low = min(graph, key=lambda node: (len(graph[node]), node))
+print(low, sorted(graph[low]))
+Expected check: Node 325; neighbours [124,232].
+
+C-D6. Count zero and positive Jaccard scores
+Question: How many missing edges have Jaccard = 0, and how many have Jaccard > 0?
+
+Where to implement: Inside main(); use helper jaccard_list(graph).
+
+Code:
+
+jc = jaccard_list(graph)
+print(sum(score == 0 for score, u, v in jc),
+      sum(score > 0 for score, u, v in jc))
+Expected check: 14,222 and 33,261.
+
+C-D7. Node participation in top 65 Jaccard links
+Question: How many of the top 65 Jaccard edges involve node 291? Node 269?
+
+Where to implement: Inside main().
+
+Code:
+
+top65 = jaccard_list(graph)[:65]
+print(sum(291 in (u, v) for score, u, v in top65),
+      sum(269 in (u, v) for score, u, v in top65))
+Expected check: 4 and 3.
+
+C-D8. Shortest-distance distribution of missing edges
+Question: How many missing edges are at shortest distance 2, 3 and 4?
+
+Where to implement: Add from collections import deque; add BFS helper from B-Q11, then call inside main().
+
+Code:
+
+counts = {}
+cache = {}
+for u, v in all_non_edges(graph):
+    if u not in cache:
+        cache[u] = bfs_distances(u, graph)
+    d = cache[u].get(v)
+    counts[d] = counts.get(d, 0) + 1
+print(sorted(counts.items()))
+Expected check: 33,261 at distance 2; 14,128 at distance 3; 94 at distance 4. Cache BFS distances per u for speed.
+
+C-D9. Clustering coefficient of node 107 and extremes
+Question: What is the clustering coefficient of node 107? Which nodes have highest and lowest clustering?
+
+Where to implement: Add helper clustering_coefficients(graph) from B-Q27; call inside main().
+
+Code:
+
+C, total_triangles = clustering_coefficients(graph)
+print(C[107], max(C, key=C.get), min(C, key=C.get))
+Expected check: 0.2555; highest node 325 (1.0); lowest node 159 (0.211).
+
+C-D10. Count Katz scores above thresholds
+Question: How many missing edges have Katz > 50, and how many have Katz > 80?
+
+Where to implement: Inside main(); convert Katz dictionary to list using katz_list(graph).
+
+Code:
+
+ks = katz_list(graph)
+print(sum(score > 50 for score, u, v in ks),
+      sum(score > 80 for score, u, v in ks))
+Expected check: 469 and 12.
+
+C-D11. Remove node 107 and test connectivity
+Question: Remove node 107 and its edges. How many edges are left, and is the graph still connected?
+
+Where to implement: Add BFS helper from B-Q11; use a copied graph so the original stays unchanged.
+
+Code:
+
+test_graph = {u: set(vs) for u, vs in graph.items() if u != 107}
+for u in test_graph:
+    test_graph[u].discard(107)
+edges_left = sum(len(vs) for vs in test_graph.values()) // 2
+start = next(iter(test_graph))
+seen = set(bfs_distances(start, test_graph))
+print(edges_left, len(seen) == len(test_graph))
+Expected check: 5,731 edges; still connected.
+
+C-D12. Average endpoint degree of top 65 lists
+Question: What is the average endpoint degree in the top 65 Jaccard edges compared with the top 65 Katz edges?
+
+Where to implement: Inside main(); get Jaccard and Katz ranked lists.
+
+Code:
+
+degree = {u: len(graph[u]) for u in graph}
+jc_top = jaccard_list(graph)[:65]
+ks_top = katz_list(graph)[:65]
+def average_endpoint_degree(items):
+    return sum(degree[u] + degree[v] for score, u, v in items) / (2 * len(items))
+print(average_endpoint_degree(jc_top), average_endpoint_degree(ks_top))
+Expected check: 35.62 and 58.03.
+
+C-D13. Pearson correlation between Jaccard and Katz
+Question: What is the Pearson correlation between Jaccard and Katz scores over all missing edges?
+
+Where to implement: Add import math; call inside main().
+
+Code:
+
+jc_map = {(u, v): s for s, u, v in jaccard_list(graph)}
+ks = katz_list(graph)
+a = [jc_map[(u, v)] for s, u, v in ks]
+b = [s for s, u, v in ks]
+ma, mb = sum(a)/len(a), sum(b)/len(b)
+cov = sum((x-ma)*(y-mb) for x, y in zip(a, b))
+den = math.sqrt(sum((x-ma)**2 for x in a) * sum((y-mb)**2 for y in b))
+print(cov / den if den else 0.0)
+Expected check: 0.5777.
+
+C-D14. Find cut vertices
+Question: Does the graph have any cut vertex (a node whose removal disconnects it)?
+
+Where to implement: Add BFS helper from B-Q11; call inside main().
+
+Code:
+
+cuts = []
+for removed in graph:
+    remaining = [node for node in graph if node != removed]
+    if not remaining:
+        continue
+    seen = bfs_distances(remaining[0],
+        {u: {v for v in graph[u] if v != removed}
+         for u in remaining})
+    if len(seen) != len(remaining):
+        cuts.append(removed)
+print(cuts)
+Expected check: No cut vertices: [].
+
+C-D15. Existing edge with most common neighbours
+Question: Which existing edge has the most common neighbours, and how many existing edges have none?
+
+Where to implement: Inside main().
+
+Code:
+
+edges = [(u, v) for u in graph for v in graph[u] if u < v]
+best = max(edges, key=lambda pair: (len(graph[pair[0]] & graph[pair[1]]),
+                                    -pair[0], -pair[1]))
+none_count = sum(not (graph[u] & graph[v]) for u, v in edges)
+print(best, len(graph[best[0]] & graph[best[1]]), none_count)
+Expected check: Edge (107,108) with 58 common neighbours; 65 existing edges have none.
+
+C-D16. Top 65 Jaccard links at distance exactly 2
+Question: Of the top 65 Jaccard edges, how many are at shortest distance exactly 2?
+
+Where to implement: Add BFS helper from B-Q11; call inside main().
+
+Code:
+
+top65 = jaccard_list(graph)[:65]
+hits = 0
+cache = {}
+for score, u, v in top65:
+    if u not in cache:
+        cache[u] = bfs_distances(u, graph)
+    if cache[u].get(v) == 2:
+        hits += 1
+print(hits)
+Expected check: All 65.
+
+Important implementation notes
+Question-by-question workflow: Keep a clean backup of your working link_prediction.py. For each exam practice question, restore the base file if needed, then add only that question's code.
+Tuple order: Your original Jaccard list stores (score, u, v). The guide follows that format for new score lists. Your Katz dictionary is converted by katz_list(graph).
+Graph weights: Your original project intentionally ignores the third column. Only B-Q9 needs the separate weighted reader because weighted Jaccard requires those weights.
+TXT files: The examples for new questions print to the terminal. B-Q34 is adapted to validate an in-memory list because you asked not to create a separate TXT file for every question. Part A still keeps the two output files required by the original project statement.
+Runtime: Some hard questions (matrix powers, all simple paths, BFS from every node) can take longer. Test them individually.
+Dataset checks: The numerical checks above are copied from the uploaded question sheet. If your local dataset differs, the results may differ.
+Suggested terminal run
+python link_prediction.py
+Enter the K value when prompted. Then add the one question-specific input prompt only when that question requires it.
+
+GitHub tip: Upload this .md guide to your repository (for example, as LINK_PREDICTION_51_QUESTIONS_GUIDE.md). The PDF is convenient for reading; the Markdown file is easier to view and edit directly on GitHub.
+
+
+
+
+
